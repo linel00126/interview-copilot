@@ -1,0 +1,29 @@
+# --- 本地私密 ---
+.env
+settings.json
+*.log
+.app.lock
+license.dat
+trial.dat
+
+# --- 个人资料（简历 / JD / 面经 / 记录）---
+profile/*
+!profile/README.txt
+records/
+logs/
+
+# --- 构建与缓存 ---
+build/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+models/
+*.zip
+.pytest_cache/
+
+# --- 编辑器 ---
+.vscode/
+.idea/
+.DS_Store

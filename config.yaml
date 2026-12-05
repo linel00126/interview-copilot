@@ -1,0 +1,189 @@
+# ============================================================
+# interview-copilot 配置
+# 占位符按需替换：DEVICE / BASE_URL / MODEL / API_KEY
+# ============================================================
+
+profile:
+  dir: null              # 资料目录，null = 项目下的 profile/（简历 resume.*、jd.*、notes/*）
+
+notes:
+  top_n: 3               # 每题最多注入几条面经
+  budget: 1200           # 注入总字数上限（注得越多，首字越慢）
+  qa_max: 500            # 单条上限，超出截断
+
+network:
+  fast_dns: true         # 直连 223.5.5.5 解析，绕开可能超时的系统 DNS
+  dns_servers: [223.5.5.5, 119.29.29.29, 180.76.76.76]
+  dns_ttl_s: 300
+  dns_timeout_s: 1.5     # 单次查询超时，超时就回退系统解析
+
+behavior:
+  auto_answer: true      # 识别到问题即自动作答；关掉就是「识别+手动触发」
+
+records:
+  enabled: true          # 每场问答存到 records/，可导出 TXT
+  dir: null              # null = 项目下的 records/
+
+lan:
+  # 手机 / 平板扫个码就能看答案，电脑屏幕上可以什么都不留（过双机位用）。
+  # 只监听局域网，地址里带 6 位连接码：同一 WiFi 的人扫到码也能看——这就是它的用途。
+  enabled: true
+  port: 8060             # 被占用会自动往上试 8061~8069
+  token: ""              # "" = 每次启动随机生成；想固定就写 6 位，如 A7K2MQ
+
+clipboard:
+  # 面试官把题贴到聊天框，你一复制就直接答。文字干净、没有 OCR 损耗，最省 token。
+  enabled: true
+  min_chars: 8           # 短于这个长度不触发（避免复制个变量名就答题）
+  max_chars: 800         # 太长的多半是整篇文章，不自动答
+  cooldown_s: 6          # 两次触发的最小间隔
+  only_running: true     # 只在面试进行中生效
+  poll_ms: 700           # 轮询间隔
+
+vision:
+  # 读屏解题：截图 → 视觉模型。笔试 / 手撕代码 / 行测图推都靠它。
+  enabled: true
+  model: deepseek-flash  # 需要 input_modalities 含 image；DeepSeek 家是 flash，别用 v4-pro
+  base_url: null         # null = 沿用 llm.base_url
+  api_key_env: ""        # "" = 沿用 llm.api_key_env
+  max_side: 1280         # 上传前缩到这个长边，省 token 也够看清题
+  jpeg_quality: 80
+  capture_mode: all      # 截图范围：all=全部屏幕 | primary=主屏幕 | cursor=鼠标所在屏
+  keep_shots: 30         # records/shots/ 最多保留多少张历史截图（0 = 不写盘）
+  max_tokens: 2900       # 思考也算在里面：给 700 时编程题 1500 token 全烧在思考上、正文为空
+  temperature: 0.2
+  # 思考强度 minimal/low/high/max，留空用服务端默认。实测编程题：minimal 3.5s，
+  # 默认 6.9s 且正文被截断。读屏要的是快，别调高。
+  effort: minimal
+  # prompt: |            # 想改成自己岗位的解题风格就取消注释
+  #   ...
+
+tray:
+  icon: bluetooth        # 托盘图标：bluetooth | app | music | volume | wifi | shield | man | blank
+
+audio:
+  # auto / null = 启动时逐个试听所有输出设备，挑「真正在出声」的那个
+  # "CABLE"     = 名字含该子串的设备（手动指定，跳过自动探测）
+  device: auto
+  auto_switch: true      # 中途对方换了输出设备（插耳机/切路由）自动跟随
+  probe_ms: 260          # 自动挑选时每个设备听多久
+  probe_min_rms: 0.008   # 低于这个能量算「没在出声」
+  recheck_s: 25          # 当前设备静音超过这么久，就重新扫一遍别处
+  samplerate: 16000
+  channels: 1
+  chunk_ms: 100          # 每次读取的音频块长度
+  pre_roll_ms: 300       # 触发前保留的音频，防止吞掉第一个字
+  silence_ms: 800        # 判定一句话结束所需的静音时长。550 时对方一次呼吸停顿就被切成两截，
+                         # 半句会被当成新问题答一遍（实测：「也就是说幻觉加错误上下文污染。」被单独作答）。
+                         # 800 能吃掉呼吸停顿，只多等 250ms；再长会明显拖慢追问响应。
+  # 万一还是被切碎（长停顿/换气），这两项负责把后续段拼回同一句再答；0 = 关掉这个兜底
+  merge_s: 0.9           # 半句之后等这么久，看还有没有下半句
+  merge_max_chars: 120   # 拼到这么长就停（防止对方长篇独白一直不答）
+  merge_max_segments: 4  # 最多拼几段
+  merge_wait_below_chars: 22   # 短于这个字数的句子一律等 merge_s 再答：
+                               # 识别会给半句话补「？」，光看标点分不出「问完了」和「被停顿切断」
+  min_speech_ms: 350     # 短于这个长度的段落丢弃
+  max_speech_ms: 22000   # 单句上限，超了强制切分
+  energy_threshold: 0.007  # 归一化 RMS 阈值，环境噪声大就调高
+  adaptive_floor: true     # 自动跟随环境噪声基线
+  min_segment_rms: 0.006   # 整段平均能量低于这个值直接丢弃（咳嗽/开关门别当一句话）
+
+asr:
+  # auto = 配了云端 key 就走云端（更准），没配就用本地（离线、零成本）
+  # local = 永远本地；cloud = 永远云端（失败且开了 fallback_to_local 时退回本地）
+  provider: auto
+  # 云端识别：OpenAI 兼容的 /audio/transcriptions。默认走 OpenAI 转写模型
+  # （中文口语比 whisper-small 强一大截，而且吃 prompt —— 热词表能直接喂进去）。
+  # key / base_url / model 都能在界面「设置 → 识别」里填，填完保存即生效，
+  # 会自动写进项目根的 .env（明文，只有本机可见）。不想用界面就放环境变量：
+  #   setx OPENAI_API_KEY "sk-xxx"
+  # 走中转站/自建网关：base_url 填自己的地址即可，其余不变。
+  cloud:
+    preset: openai             # openai | dashscope | siliconflow | custom
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    model: gpt-4o-mini-transcribe   # 也可 gpt-4o-transcribe（更准更贵）/ whisper-1 / qwen3-asr-flash
+    # 两条通道，按模型名自动选，不用你管：
+    #   transcribe = POST /audio/transcriptions（OpenAI、多数中转站）
+    #   chat       = POST /chat/completions + input_audio（阿里百炼 qwen3-asr-flash 只认这条）
+    # 想手动指定就填 chat / transcribe，auto = 按模型名判断（qwen*-asr 走 chat）
+    api: auto
+    # chat 通道可以带一句提示词（相当于 whisper 的 initial_prompt），可留空
+    prompt: ""
+    # 只用于估算日志里的花费，按百炼 qwen3-asr-flash 的 0.00022 元/秒
+    price_per_second: 0.00022
+    timeout_s: 8      # 单段超时；卡住不拖累后面排队的分段
+    retries: 1
+    # 官方端点支持 language/prompt/response_format，热词与简体化都靠它们；
+    # 换成只认 file+model 的网关（如硅基流动）时设 true
+    minimal_params: false
+  # 云端偶发超时/欠费时，这一段改用本地模型，且 60 秒内不再试云端
+  fallback_to_local: true
+  # 配好云端密钥时，后台顺手把本地模型也加载好（约 500MB 内存）。
+  # 好处：云端万一连不上，切换是秒级；不想要就改成 false。
+  preload_local_fallback: true
+  local:
+    model: small         # tiny | base | small | medium | large-v3 | 本地目录路径
+    device: auto         # auto | cpu | cuda
+    compute_type: int8   # int8 | int8_float16 | float16 | float32
+    language: zh
+    beam_size: 3         # 实测：beam5 与 beam3 这组题错字相同（都是 1 个），beam3 快 0.12s/句；
+                         # beam1 快 0.4s 但错字 1→3，不划算，所以停在 3
+    # 热词表：会被拼成 initial_prompt 喂给 whisper，专治中文同音字
+    # （自注意力→自助益力、RAG→Rack、延迟高→颜值高、兜底→都抵）。
+    # 实测 8 条 AI 岗真题：空提示 23 个错字 → 加词表 1 个。按自己岗位改就行。
+    hotwords: [Transformer, 自注意力机制, 多头注意力, 大模型, RAG, 检索, 重排,
+               向量库, embedding, 微调, LoRA, 提示词工程, 推理延迟, 吞吐, 量化,
+               蒸馏, 显存, 并发, 兜底, 幻觉, 评测, 召回率, 准确率, 幻觉率]
+    # 想追加更长的情境描述就写这里，会和上面的词表拼一起。留空即可。
+    # 同音术语回写：拼音完全相同、汉字不同时才改（都底→兜底、自助益力→自注意力机制）
+    repair_homophones: true
+    initial_prompt: ""
+    no_speech_threshold: 0.55  # 模型判定「这不是人说话」的概率阈值，调高更保守
+    simplify: true             # 繁体转简体（依赖 zhconv，装不上则原样输出）
+    download_root: null  # 模型缓存目录，null = ~/.cache/huggingface
+  openai:
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    model: gpt-4o-mini-transcribe
+
+llm:
+  base_url: https://api.deepseek.com/v1
+  api_key_env: DEEPSEEK_API_KEY
+  model: deepseek-chat
+  temperature: 0.4
+  max_tokens: 360        # 硬兜底：200 字≈300 token，留点余量；防止模型长篇大论
+  history_turns: 10       # 记住多少轮问答（面试追问靠它）
+  context_ttl_s: 300      # 超过这么多秒没有新问题，旧话题自动丢弃
+  # 系统提示词：默认留空，留空时用代码里那句中性兜底（src/llm.py DEFAULT_SYSTEM）。
+  # 想让它答得更像你自己，就在下面按需写：你是谁 / 应聘什么岗 / 字数 / 语气 / 禁忌。
+  system_prompt: ""
+
+overlay:
+  width: 620
+  height: 600
+  x: null                # null = 自动贴右下角
+  y: null
+  opacity: 0.93
+  font_size: 14
+  keep_previous: true    # 上半区留住上一轮回答（暗色），接追问时能回头看
+  prev_height: 300       # 历史问答小窗最高多少像素（实际还会被窗口高度的 45% 卡住）
+  history_rounds: 8      # 浮层里留着前几轮的问答（滚轮往上翻能看到）
+  always_on_top: true
+  click_through: false   # true = 鼠标穿透，完全点不到（配合热键使用）
+  title: System Monitor  # 窗口标题，出现在任务管理器/窗口列表里，保持中性
+
+hotkeys:
+  toggle_visible: ctrl+alt   # 隐藏/显示浮层
+  clear: ctrl+alt+c            # 清屏（不动上下文）
+  clear_context: ctrl+alt+r    # 清屏 + 忘掉之前所有问答（换新面试时按）
+  click_through: ctrl+alt+t    # 切换鼠标穿透
+  ask: ctrl+alt+a             # 回答最新一条（自动回答关闭时用）
+  copy: ctrl+alt+v            # 复制当前回答
+  answer_1: ctrl+alt+1         # 重答最近第 1 条转录
+  answer_2: ctrl+alt+2
+  answer_3: ctrl+alt+3
+  answer_4: ctrl+alt+4
+  solve_screen: ctrl+alt+s     # 读屏解题（截当前屏幕）
+  lan_page: ctrl+alt+q         # 弹出「手机扫码看答案」
+  panic: ctrl+alt+x            # 一键隐藏 + 停止采集
